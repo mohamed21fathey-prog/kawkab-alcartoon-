@@ -125,6 +125,7 @@ async function handle(request, env) {
     let body;
     try { body = await bodyJson(request); } catch { return json({ error: "INVALID_BODY" }, 400); }
     if (!checkOrigin(request, env)) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "INVALID_BODY" }, 400);
     if (!validText(body.email, 3, 254) || !validText(body.password, 8, 200)) return json({ error: "INVALID_CREDENTIALS" }, 400);
     const key = await sha256((body.email.trim().toLowerCase() + "|" + (request.headers.get("CF-Connecting-IP") || "unknown")));
     if (!(await rateLimit(env.DB, key))) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
@@ -174,7 +175,7 @@ async function handle(request, env) {
     catch { return json({ error: "INVALID_STORYBOARD" }, 400); }
     if (storyboard && new TextEncoder().encode(storyboard).length > 100000) return json({ error: "STORYBOARD_TOO_LARGE" }, 413);
     await env.DB.prepare("INSERT INTO projects (id,user_id,title,project_type,idea,storyboard_json) VALUES (?,?,?,?,?,?)")
-      .bind(id, user.id, body.title.trim(), body.projectType, body.idea.trim(), storyboard).run();
+      .bind(id, user.id, body.title.trim(), body.projectType.trim(), body.idea.trim(), storyboard).run();
     return json({ project: { id, title: body.title.trim(), projectType: body.projectType, status: "draft" } }, 201);
   }
 
