@@ -24,9 +24,21 @@ async function sha256(value) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function parseCookies(header = "") {
-  return Object.fromEntries(header.split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
-    const i = part.indexOf("="); return i < 0 ? [part, ""] : [part.slice(0, i), decodeURIComponent(part.slice(i + 1))];
-  }));
+  const cookies = Object.create(null);
+  for (const part of header.split(";")) {
+    const item = part.trim();
+    if (!item) continue;
+    const i = item.indexOf("=");
+    const name = i < 0 ? item : item.slice(0, i);
+    const rawValue = i < 0 ? "" : item.slice(i + 1);
+    if (!name || Object.prototype.hasOwnProperty.call(cookies, name)) continue;
+    try {
+      cookies[name] = decodeURIComponent(rawValue);
+    } catch {
+      // Ignore malformed cookie values instead of turning a request into a 500.
+    }
+  }
+  return cookies;
 }
 function cookie(name, value, maxAge, httpOnly = true) {
   return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; Secure; SameSite=Strict${httpOnly ? "; HttpOnly" : ""}`;
@@ -98,7 +110,7 @@ async function handle(request, env) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method;
   if (!originAllowed(request, env)) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403);
-  if (method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": env.ALLOWED_ORIGIN, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-allow-headers": "Content-Type,X-CSRF-Token", "vary": "Origin" } });
+  if (method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": env.ALLOWED_ORIGIN, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS", "access-control-allow-headers": "Content-Type,X-CSRF-Token", "vary": "Origin" } });
 
   if (path === "/api/v1/health" && method === "GET") {
     try { await env.DB.prepare("SELECT 1 AS ok").first(); return json({ ok: true, service: "kawkab-api", database: "connected" }); }
