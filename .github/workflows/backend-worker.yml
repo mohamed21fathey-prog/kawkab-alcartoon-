@@ -23,6 +23,8 @@ jobs:
         run: node --check 'functions/api/v1/[[path]].js'
       - name: Check Vercel same-origin API proxy syntax
         run: node --check 'api/v1/[...path].js'
+      - name: Run Vercel proxy regression tests
+        run: node --test backend/vercel-proxy.test.cjs
       - name: Validate SQLite/D1 schema and financial guards
         run: python backend/validate_schema.py
       - name: Check password hash helper syntax
