@@ -135,10 +135,10 @@ function downloadProject(project) {
 
 function createStoryboard(project) {
   const idea = project.idea.trim();
-  const sentences = idea.split(/[.!?؟؛؛\\n]+/).map((part) => part.trim()).filter(Boolean);
+  const sentences = idea.split(/[.!?؟؛\r\n]+/).map((part) => part.trim()).filter(Boolean);
   const premise = sentences.join("، ") || idea;
 
-  if (/مغامرة\\s*في\\s*(أعماق\\s*)?المحيط/.test(project.name)) {
+  if (/مغامرة\s*في\s*(أعماق\s*)?المحيط/.test(project.name)) {
     const oceanScenes = [
       {
         title: "صدمة في قلب المحيط",
