@@ -21,6 +21,8 @@ jobs:
         run: node --experimental-default-type=module --test backend/worker.test.mjs
       - name: Check Pages Functions adapter syntax
         run: node --check 'functions/api/v1/[[path]].js'
+      - name: Check Vercel same-origin API proxy syntax
+        run: node --check 'api/v1/[...path].js'
       - name: Validate SQLite/D1 schema and financial guards
         run: python backend/validate_schema.py
       - name: Check password hash helper syntax
