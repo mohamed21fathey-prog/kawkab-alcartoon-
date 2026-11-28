@@ -11,6 +11,7 @@ This is source code for the Cloudflare Workers + D1 backend. The owner has creat
 - JSON request bodies are capped at 128 KiB; storyboard JSON has a separate 100 KiB UTF-8 limit.
 - Public registration is intentionally disabled until email verification and abuse controls are implemented.
 - `backend/hash_password.py` creates a password hash for a manually provisioned first administrator.
+- `api/v1/[...path].js`: a fixed-origin Vercel serverless proxy that keeps browser API calls on the Vercel site origin, forwards session/CSRF headers, preserves separate `Set-Cookie` values, and caps request bodies.
 - `wrangler.toml` is configured for Worker `kawkab-alcartoon-api`, D1 database `kawkab-cartoon-db`, and the current Vercel site origin.
 
 ## Not implemented / not live
@@ -26,8 +27,11 @@ This is source code for the Cloudflare Workers + D1 backend. The owner has creat
 3. The D1 binding name in Cloudflare and Wrangler must remain exactly `DB`; the database ID is configured in `wrangler.toml`.
 4. `ALLOWED_ORIGIN` is currently `https://kawkab-alcartoon.vercel.app`.
 5. Deploy only to a preview/test environment first, then test health, authentication, CSRF, account isolation, expiry, throttling, and error handling.
-6. Do not connect customer-facing login/session features while the API is on `workers.dev` and the frontend remains on Vercel: these are cross-site origins and the current `SameSite=Strict` cookies will not work reliably. First provide a same-site API route/domain, then test browser cookie behavior.
-7. Merge and production deployment require the owner's separate explicit approval.
+6. The Vercel proxy is the intended same-origin browser route. Configure the Vercel environment variable `KAWKAB_WORKER_URL` to the HTTPS origin of the deployed Worker (for example, the owner's `kawkab-alcartoon-api` workers.dev origin) in the required Preview/Production environments. Until configured, `/api/v1/*` intentionally returns `API_NOT_CONFIGURED`.
+7. The browser must call relative paths such as `/api/v1/health`; do not call the `workers.dev` URL directly from browser JavaScript. The proxy forwards the original `Origin` and cookies so the browser stores the session cookie for the Vercel site origin.
+8. The Worker must still have `ALLOWED_ORIGIN=https://kawkab-alcartoon.vercel.app`. Deploy the Worker to a test environment first and verify health, login/logout cookie round-trips, CSRF, account isolation, expiry, throttling, and error handling through the Vercel proxy before connecting customer-facing UI.
+9. `functions/api/v1/[[path]].js` is only a Cloudflare Pages adapter; it is not executed by the current Vercel hosting setup. The Vercel proxy above is the applicable adapter for this site.
+10. Merge and production deployment require the owner's separate explicit approval.
 
 ## Password hash generation
 Run locally in a trusted terminal:
