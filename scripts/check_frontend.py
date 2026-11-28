@@ -99,6 +99,11 @@ for required in ("createEgyptianDialogue", "speakEgyptian", "dialogueInput", "pl
     if required not in app_source:
         errors.append(f"Studio is missing expected dialogue workflow: {required}")
 
+if r"idea.split(/[.!?؟؛\r\n]+/)" not in app_source:
+    errors.append("Studio idea parsing must split on punctuation and real line breaks.")
+if r"/مغامرة\s*في\s*(أعماق\s*)?المحيط/" not in app_source:
+    errors.append("The dedicated ocean-adventure storyboard matcher is missing or malformed.")
+
 if errors:
     print("Frontend smoke checks failed:")
     for error in errors:
