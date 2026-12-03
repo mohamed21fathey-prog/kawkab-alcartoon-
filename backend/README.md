@@ -1,40 +1,46 @@
 # Kawkab Al Cartoon backend foundation
 
-This folder is the **design and database foundation**, not a deployed backend.
+This is source code for the Cloudflare Workers + D1 backend. The owner has created a Cloudflare Worker named `kawkab-alcartoon-api` and attached the D1 database `kawkab-cartoon-db` to the Worker using binding `DB`. This does **not** mean the source has been deployed or the database schema has been applied.
 
-## Current status
-- The public site is still a static frontend. Existing local drafts remain browser-local.
-- `schema.sql` defines the initial SQLite schema intended to be compatible with Cloudflare D1.
-- `content-catalog.json` contains 13 Arabic sections with five draft topic ideas each, plus five browser mini-games. The games are local prototypes; catalogue content remains draft-only.
-- No database, authentication provider, file bucket, payment gateway, video-generation provider, or background agent has been connected.
-- No API keys, paid services, or KIE.ai integration are included.
+## Implemented in this branch
+- `backend/worker.js`: API health check, login, session inspection/logout, private project listing/creation/update/deletion, and admin identity check.
+- PBKDF2-SHA-256 password verification; random session tokens are stored only as SHA-256 hashes.
+- Secure, HttpOnly, SameSite=Strict session cookies; CSRF token and exact-origin checks for state-changing requests.
+- Login throttling backed by hashed account/IP identifiers in D1.
+- Project queries and updates/deletions are scoped to the authenticated user.
+- JSON request bodies are capped at 128 KiB; storyboard JSON has a separate 100 KiB UTF-8 limit.
+- Public registration is intentionally disabled until email verification and abuse controls are implemented.
+- `backend/hash_password.py` creates a password hash for a manually provisioned first administrator.
+- `api/v1/[...path].js`: a fixed-origin Vercel serverless proxy that keeps browser API calls on the Vercel site origin, forwards session/CSRF headers, preserves separate `Set-Cookie` values, and caps request bodies.
+- `wrangler.toml` is configured for Worker `kawkab-alcartoon-api`, D1 database `kawkab-cartoon-db`, and the current Vercel site origin.
 
-## Planned free-first architecture
-1. Cloudflare Pages for static hosting, only after confirming the account's plan is suitable for the intended commercial use.
-2. Cloudflare Workers / Pages Functions for server-side endpoints.
-3. Cloudflare D1 for relational data, subject to free-plan quotas.
-4. File storage only after checking the free quota and access-control model; private customer uploads must never be public by default.
-5. A trusted authentication implementation with email verification, secure password hashing, rate limits, session rotation, CSRF protection where applicable, and server-side role checks.
-6. Manual payment review for Vodafone Cash / InstaPay. A screenshot is evidence for human review, not automatic proof of payment.
-7. Moderation queue for text and media. Automated checks are not a 100% guarantee; high-risk items must be held for review.
-8. Analytics based on real sessions/events with minimal data collection and a consent choice.
+## Not implemented / not live
+- The Worker source in this repository has not yet been deployed to Cloudflare.
+- The D1 schema has not been verified/applied by this repository workflow.
+- No admin account exists until securely provisioned.
+- No email/SMS delivery, public signup, password reset, payments, wallet crediting, uploads, video generation, TTS, or admin dashboard UI.
+- No paid APIs or KIE.ai integration.
 
-## Data rules
-- Never store plaintext passwords or raw session tokens.
-- Never trust a role, wallet balance, payment approval, or moderation result supplied by the browser.
-- Credit balances must be derived from approved ledger entries; all balance changes must be server-side and audited.
-- Keep uploaded assets private until approved and explicitly published.
-- Do not store raw IP addresses in analytics tables.
-- Do not collect children's personal data for browser mini-games.
-- Admin actions must be authorized on the server and written to `audit_logs`.
+## Deployment and integration gates
+1. Confirm the Cloudflare free-plan quotas and commercial-use terms in the owner's account.
+2. Verify that D1 database `kawkab-cartoon-db` is empty before applying the initial schema. Never overwrite or initialize an existing database without inspecting it and reviewing a migration plan.
+3. The D1 binding name in Cloudflare and Wrangler must remain exactly `DB`; the database ID is configured in `wrangler.toml`.
+4. `ALLOWED_ORIGIN` is currently `https://kawkab-alcartoon.vercel.app`.
+5. Deploy only to a preview/test environment first, then test health, authentication, CSRF, account isolation, expiry, throttling, and error handling.
+6. The Vercel proxy is the intended same-origin browser route. Configure the Vercel environment variable `KAWKAB_WORKER_URL` to the HTTPS origin of the deployed Worker (for example, the owner's `kawkab-alcartoon-api` workers.dev origin) in the required Preview/Production environments. Until configured, `/api/v1/*` intentionally returns `API_NOT_CONFIGURED`.
+7. The browser must call relative paths such as `/api/v1/health`; do not call the `workers.dev` URL directly from browser JavaScript. The proxy forwards the original `Origin` and cookies so the browser stores the session cookie for the Vercel site origin.
+8. The Worker must still have `ALLOWED_ORIGIN=https://kawkab-alcartoon.vercel.app`. Deploy the Worker to a test environment first and verify health, login/logout cookie round-trips, CSRF, account isolation, expiry, throttling, and error handling through the Vercel proxy before connecting customer-facing UI.
+9. `functions/api/v1/[[path]].js` is only a Cloudflare Pages adapter; it is not executed by the current Vercel hosting setup. The Vercel proxy above is the applicable adapter for this site.
+10. Merge and production deployment require the owner's separate explicit approval.
 
-## Not implemented yet
-Authentication endpoints, email delivery, admin UI/API, object storage, payment evidence upload, wallet operations, moderation scanners, analytics collection, customer-support bot, video generation, rendering, and background jobs. The catalogue is editorial planning data only; detailed lessons, stories, and worksheets still need full editorial content and review. The five browser games are prototypes and need cross-device play testing before publication.
+## Password hash generation
+Run locally in a trusted terminal:
 
-## Database consistency and financial safeguards
-- `backend/schema.sql` is the canonical schema; `migrations/0001_initial.sql` is kept byte-for-byte identical and checked in CI. This initial migration was aligned before any live database was connected; do not apply it to an existing database without a reviewed migration plan.
-- Wallet transactions cannot be deleted or have their amount, owner, direction, type, or idempotency key rewritten. A pending transaction may only move once to an approved/rejected/cancelled state.
-- A payment request cannot be marked approved unless it references an already-approved credit top-up for the same user. The application must perform the top-up and payment review in one database transaction and write an audit record.
+```sh
+python backend/hash_password.py
+```
 
-## Deployment gate
-Do not deploy or connect a live D1 database until the owner approves the provider, checks the account's free-tier terms/quotas, and supplies the required account-side setup. Do not add paid services or secrets without explicit approval.
+The script prompts for a password and prints a PBKDF2-SHA-256 hash. Keep the output private; never commit it or send it in chat.
+
+## Free-first limits
+The API uses D1 for persistence. Free-tier quotas, commercial-use terms, and request limits can change and must be confirmed in the Cloudflare account. This source code alone does not create a live service or guarantee free operation at every traffic level.

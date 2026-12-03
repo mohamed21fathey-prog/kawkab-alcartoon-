@@ -1,0 +1,12 @@
+name = "kawkab-alcartoon-api"
+main = "backend/worker.js"
+compatibility_date = "2026-11-28"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kawkab-cartoon-db"
+database_id = "988de00c-5b1a-4c21-aa61-eb7e1e06ff89"
+
+[vars]
+ALLOWED_ORIGIN = "https://kawkab-alcartoon.vercel.app"
